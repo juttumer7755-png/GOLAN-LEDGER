@@ -1,0 +1,409 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Golan International - Purchase Ledger</title>
+
+<style>
+*{box-sizing:border-box;margin:0;padding:0;font-family:Arial,sans-serif}
+body{background:#f1f5f9;color:#172b42;padding:22px}
+.container{max-width:1250px;margin:auto}
+.header{background:linear-gradient(120deg,#102b4e,#16728b);color:white;padding:30px;border-radius:14px;margin-bottom:22px}
+.header h1{font-size:27px;margin-bottom:8px}
+.header p{margin-top:6px;color:#d8eaf3}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:17px;margin-bottom:22px}
+.card,.section{background:white;padding:23px;border-radius:12px;box-shadow:0 3px 15px #00000008}
+.card h3{font-size:13px;color:#77869a;margin-bottom:12px}
+.card h2{color:#123e62;font-size:25px}
+.section{margin-bottom:22px}
+.section h2{color:#173c5b;margin-bottom:20px}
+.form-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:17px}
+label{font-size:13px;font-weight:bold;display:block;margin-bottom:8px}
+input{width:100%;padding:12px;border:1px solid #dce3ec;border-radius:7px;outline:none;font-size:14px}
+input:focus{border-color:#16728b}
+button{border:0;padding:11px 16px;border-radius:7px;cursor:pointer;font-weight:bold;margin:3px}
+.primary{background:#123e62;color:white}
+.secondary{background:#e9eef5;color:#183b59}
+.danger{background:#fee7e7;color:#bd2929}
+.success{background:#e2f6eb;color:#137b46}
+.buttons{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+.table-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;min-width:850px}
+th{background:#edf3f8;color:#36516b;text-align:left;padding:14px;font-size:12px}
+td{padding:14px;border-bottom:1px solid #edf0f4;font-size:13px}
+.search{max-width:380px;margin-bottom:15px}
+.footer{text-align:center;padding:20px;color:#8491a1;font-size:12px}
+.empty{text-align:center;padding:30px;color:#8996a5}
+@media(max-width:750px){
+body{padding:10px}
+.cards{grid-template-columns:1fr}
+.form-grid{grid-template-columns:1fr}
+.header h1{font-size:21px}
+}
+@media print{
+body{background:white;padding:0}
+.no-print{display:none!important}
+.section,.card{box-shadow:none}
+.container{max-width:100%}
+table{min-width:100%}
+}
+</style>
+</head>
+
+<body>
+<div class="container">
+
+<div class="header">
+<h1>GOLAN INTERNATIONAL</h1>
+<h2>TRAVEL & TOURISM</h2>
+<p>TICKET PURCHASE LEDGER</p>
+<p>DTS LIC NO: 12729</p>
+</div>
+
+<div class="cards">
+<div class="card">
+<h3>TOTAL PURCHASED TICKETS</h3>
+<h2 id="totalTickets">0</h2>
+</div>
+<div class="card">
+<h3>TOTAL PURCHASE AMOUNT</h3>
+<h2 id="totalAmount">PKR 0</h2>
+</div>
+<div class="card">
+<h3>TOTAL COMPANIES</h3>
+<h2 id="totalCompanies">0</h2>
+</div>
+</div>
+
+<div class="section">
+<h2 id="formTitle">Add Purchase Record</h2>
+
+<form id="purchaseForm">
+<div class="form-grid">
+
+<div>
+<label>Ticketing Company Name</label>
+<input id="company" list="companyList"
+placeholder="Enter company name" required>
+<datalist id="companyList"></datalist>
+</div>
+
+<div>
+<label>Passenger Name</label>
+<input id="passenger" placeholder="Passenger name" required>
+</div>
+
+<div>
+<label>Sector (From - To)</label>
+<input id="sector" placeholder="KHI - DXB" required>
+</div>
+
+<div>
+<label>Ticket Issue Date</label>
+<input id="issueDate" type="date" required>
+</div>
+
+<div>
+<label>Ticket Purchase Price (PKR)</label>
+<input id="price" type="number" min="0"
+step="0.01" placeholder="Enter price" required>
+</div>
+
+<div>
+<label>PNR Number</label>
+<input id="pnr" placeholder="Enter PNR" required>
+</div>
+
+</div>
+
+<div class="buttons">
+<button class="primary" type="submit" id="saveBtn">
++ Add Purchase
+</button>
+<button class="secondary" type="button" onclick="resetForm()">
+Clear Form
+</button>
+</div>
+</form>
+</div>
+
+<div class="section">
+<h2>Purchase Records</h2>
+
+<div class="no-print">
+<input class="search" id="search"
+placeholder="Search Company, Passenger, Sector or PNR...">
+
+<div class="buttons">
+<button class="success" onclick="exportCSV()">Export Excel / CSV</button>
+<button class="primary" onclick="window.print()">Print Ledger</button>
+<button class="secondary" onclick="backupData()">Backup Data</button>
+<button class="secondary" onclick="document.getElementById('restoreFile').click()">Restore Backup</button>
+<input type="file" id="restoreFile" accept=".json" hidden>
+</div>
+</div>
+
+<div class="table-wrap">
+<table>
+<thead>
+<tr>
+<th>SR</th>
+<th>COMPANY</th>
+<th>PASSENGER</th>
+<th>SECTOR</th>
+<th>ISSUE DATE</th>
+<th>PURCHASE PRICE</th>
+<th>PNR</th>
+<th class="no-print">ACTION</th>
+</tr>
+</thead>
+<tbody id="records"></tbody>
+</table>
+</div>
+</div>
+
+<div class="footer">
+GOLAN INTERNATIONAL TRAVEL & TOURISM
+<br>OFFLINE TICKET PURCHASE MANAGEMENT
+</div>
+
+</div>
+
+<script>
+const STORAGE_KEY = "golan_purchase_ledger_v1";
+
+let purchases = [];
+let editId = null;
+
+try {
+purchases = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+if (!Array.isArray(purchases)) purchases = [];
+} catch(e) {
+purchases = [];
+}
+
+const form = document.getElementById("purchaseForm");
+
+function saveData(){
+localStorage.setItem(STORAGE_KEY,JSON.stringify(purchases));
+}
+
+function money(value){
+return "PKR " + Number(value).toLocaleString("en-PK");
+}
+
+function render(){
+
+const tbody = document.getElementById("records");
+const q = document.getElementById("search").value.toLowerCase();
+
+tbody.innerHTML = "";
+
+const filtered = purchases.filter(p =>
+[p.company,p.passenger,p.sector,p.pnr,p.issueDate]
+.some(v => String(v).toLowerCase().includes(q))
+).sort((a,b)=>b.id-a.id);
+
+if(filtered.length===0){
+tbody.innerHTML='<tr><td colspan="8" class="empty">No purchase records found</td></tr>';
+}
+
+filtered.forEach((p,i)=>{
+
+const tr=document.createElement("tr");
+
+[
+i+1,p.company,p.passenger,p.sector,
+p.issueDate,money(p.price),p.pnr
+].forEach(value=>{
+const td=document.createElement("td");
+td.textContent=value;
+tr.appendChild(td);
+});
+
+const td=document.createElement("td");
+td.className="no-print";
+
+const edit=document.createElement("button");
+edit.className="secondary";
+edit.textContent="Edit";
+edit.onclick=()=>editRecord(p.id);
+
+const del=document.createElement("button");
+del.className="danger";
+del.textContent="Delete";
+del.onclick=()=>deleteRecord(p.id);
+
+td.append(edit,del);
+tr.appendChild(td);
+
+tbody.appendChild(tr);
+});
+
+document.getElementById("totalTickets").textContent=purchases.length;
+
+const total=purchases.reduce((s,p)=>s+Number(p.price),0);
+document.getElementById("totalAmount").textContent=money(total);
+
+const companies=new Set(
+purchases.map(p=>p.company.trim().toLowerCase())
+);
+document.getElementById("totalCompanies").textContent=companies.size;
+
+const names=[...new Set(purchases.map(p=>p.company))];
+document.getElementById("companyList").innerHTML="";
+names.forEach(name=>{
+const option=document.createElement("option");
+option.value=name;
+document.getElementById("companyList").appendChild(option);
+});
+}
+
+form.addEventListener("submit",e=>{
+e.preventDefault();
+
+const record={
+company:document.getElementById("company").value.trim(),
+passenger:document.getElementById("passenger").value.trim(),
+sector:document.getElementById("sector").value.trim(),
+issueDate:document.getElementById("issueDate").value,
+price:Number(document.getElementById("price").value),
+pnr:document.getElementById("pnr").value.trim()
+};
+
+if(!record.company || !record.passenger || !record.sector ||
+!record.issueDate || !record.pnr || record.price<0){
+alert("Please enter valid details");
+return;
+}
+
+if(editId!==null){
+const index=purchases.findIndex(p=>p.id===editId);
+if(index!==-1){
+purchases[index]={...purchases[index],...record};
+}
+}else{
+purchases.push({id:Date.now(),...record});
+}
+
+saveData();
+resetForm();
+render();
+});
+
+function editRecord(id){
+
+const p=purchases.find(x=>x.id===id);
+if(!p)return;
+
+editId=id;
+
+document.getElementById("company").value=p.company;
+document.getElementById("passenger").value=p.passenger;
+document.getElementById("sector").value=p.sector;
+document.getElementById("issueDate").value=p.issueDate;
+document.getElementById("price").value=p.price;
+document.getElementById("pnr").value=p.pnr;
+
+document.getElementById("formTitle").textContent="Edit Purchase Record";
+document.getElementById("saveBtn").textContent="Update Record";
+
+window.scrollTo({top:0,behavior:"smooth"});
+}
+
+function deleteRecord(id){
+
+if(!confirm("Delete this purchase record?"))return;
+
+purchases=purchases.filter(p=>p.id!==id);
+saveData();
+render();
+}
+
+function resetForm(){
+form.reset();
+editId=null;
+document.getElementById("formTitle").textContent="Add Purchase Record";
+document.getElementById("saveBtn").textContent="+ Add Purchase";
+}
+
+document.getElementById("search").addEventListener("input",render);
+
+function exportCSV(){
+
+const headers=["Company","Passenger","Sector","Issue Date","Purchase Price","PNR"];
+
+const rows=purchases.map(p=>[
+p.company,p.passenger,p.sector,p.issueDate,p.price,p.pnr
+]);
+
+const csv=[headers,...rows].map(row=>
+row.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(",")
+).join("\r\n");
+
+const blob=new Blob(["\uFEFF"+csv],{type:"text/csv;charset=utf-8"});
+const url=URL.createObjectURL(blob);
+const a=document.createElement("a");
+a.href=url;
+a.download="Golan_Purchase_Ledger.csv";
+a.click();
+URL.revokeObjectURL(url);
+}
+
+function backupData(){
+
+const blob=new Blob(
+[JSON.stringify(purchases,null,2)],
+{type:"application/json"}
+);
+
+const url=URL.createObjectURL(blob);
+const a=document.createElement("a");
+a.href=url;
+a.download="Golan_Ledger_Backup.json";
+a.click();
+URL.revokeObjectURL(url);
+}
+
+document.getElementById("restoreFile").addEventListener("change",async e=>{
+
+const file=e.target.files[0];
+if(!file)return;
+
+try{
+const data=JSON.parse(await file.text());
+
+if(!Array.isArray(data) || !data.every(p=>
+p && typeof p.company==="string" &&
+typeof p.passenger==="string" &&
+typeof p.sector==="string" &&
+typeof p.pnr==="string" &&
+Number.isFinite(Number(p.price)) &&
+typeof p.issueDate==="string" &&
+Number.isFinite(Number(p.id))
+)){
+throw new Error("Invalid backup");
+}
+
+if(!confirm("Restore backup? Current records will be replaced."))return;
+
+purchases=data;
+saveData();
+resetForm();
+render();
+alert("Backup restored successfully!");
+
+}catch(err){
+alert("Invalid backup file!");
+}
+
+e.target.value="";
+});
+
+render();
+</script>
+
+</body>
+</html>
