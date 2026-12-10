@@ -204,7 +204,7 @@ tbody.innerHTML = "";
 const filtered = purchases.filter(p =>
 [p.company,p.passenger,p.sector,p.pnr,p.issueDate]
 .some(v => String(v).toLowerCase().includes(q))
-).sort((a,b)=>b.id-a.id);
+).sort((a,b)=>a.id-b.id);
 
 if(filtered.length===0){
 tbody.innerHTML='<tr><td colspan="8" class="empty">No purchase records found</td></tr>';
