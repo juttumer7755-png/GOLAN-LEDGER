@@ -7,7 +7,7 @@
 
 <!-- Supabase JS Library -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<!-- PDF Generation Libraries (Moved to bottom for safety, but kept here for load) -->
+<!-- PDF Generation Libraries -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.28/jspdf.plugin.autotable.min.js"></script>
 
@@ -48,7 +48,6 @@ td{padding:14px;border-bottom:1px solid #edf0f4;font-size:13px}
 .footer{text-align:center;padding:20px;color:#8491a1;font-size:12px}
 .empty{text-align:center;padding:30px;color:#8996a5}
 
-/* Report Style */
 .report-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 15px; align-items: end; }
 .report-box { background: #f8fafc; border: 1px solid #e2e8f0; padding: 15px; border-radius: 10px; }
 
@@ -70,7 +69,6 @@ table{min-width:100%}
 
 <body>
 <div class="container">
-
 <div class="header">
   <div>
     <h1>GOLAN INTERNATIONAL</h1>
@@ -82,35 +80,17 @@ table{min-width:100%}
 </div>
 
 <div class="cards">
-<div class="card">
-<h3>TOTAL PURCHASED TICKETS</h3>
-<h2 id="totalTickets">0</h2>
-</div>
-<div class="card">
-<h3>TOTAL PURCHASE AMOUNT</h3>
-<h2 id="totalAmount">PKR 0</h2>
-</div>
-<div class="card">
-<h3>TOTAL COMPANIES</h3>
-<h2 id="totalCompanies">0</h2>
-</div>
+<div class="card"><h3>TOTAL PURCHASED TICKETS</h3><h2 id="totalTickets">0</h2></div>
+<div class="card"><h3>TOTAL PURCHASE AMOUNT</h3><h2 id="totalAmount">PKR 0</h2></div>
+<div class="card"><h3>TOTAL COMPANIES</h3><h2 id="totalCompanies">0</h2></div>
 </div>
 
-<!-- REPORT SECTION -->
 <div class="section no-print">
   <h2>Generate Luxury Statement</h2>
   <div class="report-grid">
-    <div class="report-box">
-      <label>Start Date</label>
-      <input id="reportStart" type="date">
-    </div>
-    <div class="report-box">
-      <label>End Date</label>
-      <input id="reportEnd" type="date">
-    </div>
-    <div class="report-box">
-      <button class="luxury-btn" style="width: 100%" onclick="generateLuxuryPDF()">Download Professional PDF</button>
-    </div>
+    <div class="report-box"><label>Start Date</label><input id="reportStart" type="date"></div>
+    <div class="report-box"><label>End Date</label><input id="reportEnd" type="date"></div>
+    <div class="report-box"><button class="luxury-btn" style="width: 100%" onclick="generateLuxuryPDF()">Download Professional PDF</button></div>
   </div>
 </div>
 
@@ -118,31 +98,12 @@ table{min-width:100%}
 <h2 id="formTitle">Add Purchase Record</h2>
 <form id="purchaseForm">
 <div class="form-grid">
-<div>
-<label>Ticketing Company Name</label>
-<input id="company" list="companyList" placeholder="Enter company name" required>
-<datalist id="companyList"></datalist>
-</div>
-<div>
-<label>Passenger Name</label>
-<input id="passenger" placeholder="Passenger name" required>
-</div>
-<div>
-<label>Sector (From - To)</label>
-<input id="sector" placeholder="KHI - DXB" required>
-</div>
-<div>
-<label>Ticket Issue Date</label>
-<input id="issueDate" type="date" required>
-</div>
-<div>
-<label>Ticket Purchase Price (PKR)</label>
-<input id="price" type="number" min="0" step="0.01" placeholder="Enter price" required>
-</div>
-<div>
-<label>PNR Number</label>
-<input id="pnr" placeholder="Enter PNR" required>
-</div>
+<div><label>Ticketing Company Name</label><input id="company" list="companyList" placeholder="Enter company name" required><datalist id="companyList"></datalist></div>
+<div><label>Passenger Name</label><input id="passenger" placeholder="Passenger name" required></div>
+<div><label>Sector (From - To)</label><input id="sector" placeholder="KHI - DXB" required></div>
+<div><label>Ticket Issue Date</label><input id="issueDate" type="date" required></div>
+<div><label>Ticket Purchase Price (PKR)</label><input id="price" type="number" min="0" step="0.01" placeholder="Enter price" required></div>
+<div><label>PNR Number</label><input id="pnr" placeholder="Enter PNR" required></div>
 </div>
 <div class="buttons">
 <button class="primary" type="submit" id="saveBtn">+ Add Purchase</button>
@@ -167,35 +128,18 @@ table{min-width:100%}
 <div class="table-wrap">
 <table>
 <thead>
-<tr>
-<th>SR</th>
-<th>COMPANY</th>
-<th>PASSENGER</th>
-<th>SECTOR</th>
-<th>ISSUE DATE</th>
-<th>PURCHASE PRICE</th>
-<th>PNR</th>
-<th class="no-print">ACTION</th>
-</tr>
+<tr><th>SR</th><th>COMPANY</th><th>PASSENGER</th><th>SECTOR</th><th>ISSUE DATE</th><th>PURCHASE PRICE</th><th>PNR</th><th class="no-print">ACTION</th></tr>
 </thead>
-<tbody id="records">
-<tr><td colspan="8" class="empty">Loading records...</td></tr>
-</tbody>
+<tbody id="records"><tr><td colspan="8" class="empty">Loading records...</td></tr></tbody>
 </table>
 </div>
 </div>
-
-<div class="footer">
-GOLAN INTERNATIONAL TRAVEL & TOURISM
-<br>CLOUD SYNCED TICKET PURCHASE MANAGEMENT
-</div>
+<div class="footer">GOLAN INTERNATIONAL TRAVEL & TOURISM<br>CLOUD SYNCED TICKET PURCHASE MANAGEMENT</div>
 </div>
 
 <script>
-// ================= CONFIG =================
 const SUPABASE_URL = "https://afrskogjldvwpzjzxgvq.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_9U9g3YmqsY8UDjXCPiZfPA_hxf_JZl9";
-// ===========================================
 
 let supabaseClient = null;
 let purchases = [];
@@ -210,47 +154,18 @@ function setStatus(text, type = "") {
   syncStatus.className = "status-badge no-print" + (type ? " " + type : "");
 }
 
-function money(value) {
-  return "PKR " + Number(value).toLocaleString("en-PK");
-}
-
-function fromDbRow(row) {
-  return {
-    id: row.id,
-    company: row.company,
-    passenger: row.passenger,
-    sector: row.sector,
-    issueDate: row.issue_date,
-    price: Number(row.price),
-    pnr: row.pnr
-  };
-}
-
-function toDbRow(record) {
-  return {
-    company: String(record.company).trim(),
-    passenger: String(record.passenger).trim(),
-    sector: String(record.sector).trim(),
-    issue_date: record.issueDate,
-    price: Number(record.price),
-    pnr: String(record.pnr).trim()
-  };
-}
-
-function recordSignature(r) {
-  return [String(r.company).trim().toLowerCase(), String(r.passenger).trim().toLowerCase(), String(r.sector).trim().toLowerCase(), String(r.issueDate).trim(), Number(r.price), String(r.pnr).trim().toLowerCase()].join("|");
-}
+function money(value) { return "PKR " + Number(value).toLocaleString("en-PK"); }
+function fromDbRow(row) { return { id: row.id, company: row.company, passenger: row.passenger, sector: row.sector, issueDate: row.issue_date, price: Number(row.price), pnr: row.pnr }; }
+function toDbRow(record) { return { company: String(record.company).trim(), passenger: String(record.passenger).trim(), sector: String(record.sector).trim(), issue_date: record.issueDate, price: Number(record.price), pnr: String(record.pnr).trim() }; }
+function recordSignature(r) { return [String(r.company).trim().toLowerCase(), String(r.passenger).trim().toLowerCase(), String(r.sector).trim().toLowerCase(), String(r.issueDate).trim(), Number(r.price), String(r.pnr).trim().toLowerCase()].join("|"); }
 
 async function initSupabase() {
   try {
     setStatus("Connecting to Cloud...");
     supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
     await loadPurchases();
-    
-    // Live Sync
     supabaseClient.channel("purchases-live").on("postgres_changes", { event: "*", schema: "public", table: "purchases" }, () => { loadPurchases(); }).subscribe();
   } catch (err) {
-    console.error("Init Error:", err);
     setStatus("Connection Error: " + err.message, "status-err");
   }
 }
@@ -264,7 +179,6 @@ async function loadPurchases() {
     setStatus("Cloud Connected", "status-ok");
     render();
   } catch (err) {
-    console.error("Load Error:", err);
     setStatus("Load Error: " + err.message, "status-err");
   }
 }
@@ -273,31 +187,18 @@ function render() {
   const tbody = document.getElementById("records");
   const q = document.getElementById("search").value.toLowerCase();
   tbody.innerHTML = "";
-
   const filtered = purchases.filter(p => [p.company, p.passenger, p.sector, p.pnr, p.issueDate].some(v => String(v).toLowerCase().includes(q))).sort((a, b) => a.id - b.id);
-
-  if (filtered.length === 0) {
-    tbody.innerHTML = '<tr><td colspan="8" class="empty">No purchase records found</td></tr>';
-  }
-
+  if (filtered.length === 0) { tbody.innerHTML = '<tr><td colspan="8" class="empty">No purchase records found</td></tr>'; }
   filtered.forEach((p, i) => {
     const tr = document.createElement("tr");
     [i + 1, p.company, p.passenger, p.sector, p.issueDate, money(p.price), p.pnr].forEach(value => {
-      const td = document.createElement("td");
-      td.textContent = value;
-      tr.appendChild(td);
+      const td = document.createElement("td"); td.textContent = value; tr.appendChild(td);
     });
-    const td = document.createElement("td");
-    td.className = "no-print";
-    const edit = document.createElement("button");
-    edit.className = "secondary"; edit.textContent = "Edit"; edit.onclick = () => editRecord(p.id);
-    const del = document.createElement("button");
-    del.className = "danger"; del.textContent = "Delete"; del.onclick = () => deleteRecord(p.id);
-    td.append(edit, del);
-    tr.appendChild(td);
-    tbody.appendChild(tr);
+    const td = document.createElement("td"); td.className = "no-print";
+    const edit = document.createElement("button"); edit.className = "secondary"; edit.textContent = "Edit"; edit.onclick = () => editRecord(p.id);
+    const del = document.createElement("button"); del.className = "danger"; del.textContent = "Delete"; del.onclick = () => deleteRecord(p.id);
+    td.append(edit, del); tr.appendChild(td); tbody.appendChild(tr);
   });
-
   document.getElementById("totalTickets").textContent = purchases.length;
   const total = purchases.reduce((s, p) => s + Number(p.price), 0);
   document.getElementById("totalAmount").textContent = money(total);
@@ -306,28 +207,21 @@ function render() {
   const names = [...new Set(purchases.map(p => p.company))];
   document.getElementById("companyList").innerHTML = "";
   names.forEach(name => {
-    const option = document.createElement("option");
-    option.value = name;
-    document.getElementById("companyList").appendChild(option);
+    const option = document.createElement("option"); option.value = name; document.getElementById("companyList").appendChild(option);
   });
 }
 
-// PDF FUNCTION
 async function generateLuxuryPDF() {
   try {
     const { jsPDF } = window.jspdf;
     const doc = new jsPDF();
     const start = document.getElementById('reportStart').value;
     const end = document.getElementById('reportEnd').value;
-
     if (!start || !end) { alert("Please select both Start and End dates."); return; }
-
     const filteredData = purchases.filter(p => p.issueDate >= start && p.issueDate <= end);
     if (filteredData.length === 0) { alert("No records found for this date range."); return; }
-
     const primaryBlue = [16, 43, 78];
     const goldAccent = [197, 160, 89];
-
     doc.setFontSize(22);
     doc.setTextColor(primaryBlue[0], primaryBlue[1], primaryBlue[2]);
     doc.text("GOLAN INTERNATIONAL", 105, 20, { align: "center" });
@@ -339,25 +233,20 @@ async function generateLuxuryPDF() {
     doc.setFontSize(10);
     doc.text(`Report Period: ${start} to ${end}`, 20, 40);
     doc.text(`Total Tickets: ${filteredData.length}`, 160, 40);
-
     const tableRows = filteredData.map((p, index) => [index + 1, p.company, p.passenger, p.sector, p.issueDate, money(p.price), p.pnr]);
-
     doc.autoTable({
       startY: 45,
       head: [['SR', 'Company', 'Passenger', 'Sector', 'Date', 'Price', 'PNR']],
       body: tableRows,
-      headStyles: { fill roadsideColor: primaryBlue, textColor: [255, 255, 255] },
+      headStyles: { fillColor: primaryBlue, textColor: [255, 255, 255] },
       styles: { fontSize: 9 },
     });
-
     const totalSum = filteredData.reduce((s, p) => s + Number(p.price), 0);
     doc.setFontSize(12);
     doc.setTextColor(primaryBlue[0], primaryBlue[1], primaryBlue[2]);
     doc.text(`Grand Total: ${money(totalSum)}`, 190, doc.lastAutoTable.finalY + 10, { align: "right" });
     doc.save(`Golan_Report_${start}_to_${end}.pdf`);
-  } catch (err) {
-    alert("PDF Error: " + err.message);
-  }
+  } catch (err) { alert("PDF Error: " + err.message); }
 }
 
 form.addEventListener("submit", async e => {
@@ -374,17 +263,10 @@ form.addEventListener("submit", async e => {
   saveBtn.disabled = true;
   setStatus("Saving...");
   try {
-    if (editId !== null) {
-      await supabaseClient.from("purchases").update(toDbRow(record)).eq("id", editId);
-    } else {
-      await supabaseClient.from("purchases").insert([toDbRow(record)]);
-    }
-    resetForm();
-    await loadPurchases();
-  } catch (err) {
-    alert("Save Error: " + err.message);
-    saveBtn.disabled = false;
-  }
+    if (editId !== null) { await supabaseClient.from("purchases").update(toDbRow(record)).eq("id", editId); } 
+    else { await supabaseClient.from("purchases").insert([toDbRow(record)]); }
+    resetForm(); await loadPurchases();
+  } catch (err) { alert("Save Error: " + err.message); saveBtn.disabled = false; }
 });
 
 function editRecord(id) {
@@ -405,12 +287,7 @@ function editRecord(id) {
 async function deleteRecord(id) {
   if (!confirm("Delete this record?")) return;
   setStatus("Deleting...");
-  try {
-    await supabaseClient.from("purchases").delete().eq("id", id);
-    await loadPurchases();
-  } catch (err) {
-    alert("Delete Error: " + err.message);
-  }
+  try { await supabaseClient.from("purchases").delete().eq("id", id); await loadPurchases(); } catch (err) { alert("Delete Error: " + err.message); }
 }
 
 function resetForm() {
@@ -449,17 +326,12 @@ document.getElementById("restoreFile").addEventListener("change", async e => {
     setStatus("Merging...");
     const existingSignatures = new Set(purchases.map(recordSignature));
     const rowsToInsert = data.filter(p => !existingSignatures.has(recordSignature(p))).map(toDbRow);
-    if (rowsToInsert.length > 0) {
-      await supabaseClient.from("purchases").insert(rowsToInsert);
-    }
+    if (rowsToInsert.length > 0) { await supabaseClient.from("purchases").insert(rowsToInsert); }
     await loadPurchases();
     alert("Restore complete!");
-  } catch (err) {
-    alert("Restore fail: " + err.message);
-  }
+  } catch (err) { alert("Restore fail: " + err.message); }
 });
 
-// Start everything
 window.onload = initSupabase;
 </script>
 </body>
