@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -6,13 +5,19 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Golan International - Purchase Ledger</title>
 
+<!-- Supabase JS Library -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
 <style>
 *{box-sizing:border-box;margin:0;padding:0;font-family:Arial,sans-serif}
 body{background:#f1f5f9;color:#172b42;padding:22px}
 .container{max-width:1250px;margin:auto}
-.header{background:linear-gradient(120deg,#102b4e,#16728b);color:white;padding:30px;border-radius:14px;margin-bottom:22px}
+.header{background:linear-gradient(120deg,#102b4e,#16728b);color:white;padding:30px;border-radius:14px;margin-bottom:22px;display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:15px}
 .header h1{font-size:27px;margin-bottom:8px}
 .header p{margin-top:6px;color:#d8eaf3}
+.status-badge{padding:8px 14px;border-radius:20px;font-size:12px;font-weight:bold;background:rgba(255,255,255,0.15);color:#fff}
+.status-ok{background:#137b46;color:#fff}
+.status-err{background:#bd2929;color:#fff}
 .cards{display:grid;grid-template-columns:repeat(3,1fr);gap:17px;margin-bottom:22px}
 .card,.section{background:white;padding:23px;border-radius:12px;box-shadow:0 3px 15px #00000008}
 .card h3{font-size:13px;color:#77869a;margin-bottom:12px}
@@ -24,6 +29,7 @@ label{font-size:13px;font-weight:bold;display:block;margin-bottom:8px}
 input{width:100%;padding:12px;border:1px solid #dce3ec;border-radius:7px;outline:none;font-size:14px}
 input:focus{border-color:#16728b}
 button{border:0;padding:11px 16px;border-radius:7px;cursor:pointer;font-weight:bold;margin:3px}
+button:disabled{opacity:0.6;cursor:not-allowed}
 .primary{background:#123e62;color:white}
 .secondary{background:#e9eef5;color:#183b59}
 .danger{background:#fee7e7;color:#bd2929}
@@ -56,10 +62,13 @@ table{min-width:100%}
 <div class="container">
 
 <div class="header">
-<h1>GOLAN INTERNATIONAL</h1>
-<h2>TRAVEL & TOURISM</h2>
-<p>TICKET PURCHASE LEDGER</p>
-<p>DTS LIC NO: 12729</p>
+  <div>
+    <h1>GOLAN INTERNATIONAL</h1>
+    <h2>TRAVEL & TOURISM</h2>
+    <p>TICKET PURCHASE LEDGER</p>
+    <p>DTS LIC NO: 12729</p>
+  </div>
+  <div id="syncStatus" class="status-badge no-print">Connecting to Cloud...</div>
 </div>
 
 <div class="cards">
@@ -77,7 +86,7 @@ table{min-width:100%}
 </div>
 </div>
 
-<div class="section">
+<div class="section no-print">
 <h2 id="formTitle">Add Purchase Record</h2>
 
 <form id="purchaseForm">
@@ -85,8 +94,7 @@ table{min-width:100%}
 
 <div>
 <label>Ticketing Company Name</label>
-<input id="company" list="companyList"
-placeholder="Enter company name" required>
+<input id="company" list="companyList" placeholder="Enter company name" required>
 <datalist id="companyList"></datalist>
 </div>
 
@@ -107,8 +115,7 @@ placeholder="Enter company name" required>
 
 <div>
 <label>Ticket Purchase Price (PKR)</label>
-<input id="price" type="number" min="0"
-step="0.01" placeholder="Enter price" required>
+<input id="price" type="number" min="0" step="0.01" placeholder="Enter price" required>
 </div>
 
 <div>
@@ -119,12 +126,8 @@ step="0.01" placeholder="Enter price" required>
 </div>
 
 <div class="buttons">
-<button class="primary" type="submit" id="saveBtn">
-+ Add Purchase
-</button>
-<button class="secondary" type="button" onclick="resetForm()">
-Clear Form
-</button>
+<button class="primary" type="submit" id="saveBtn">+ Add Purchase</button>
+<button class="secondary" type="button" onclick="resetForm()">Clear Form</button>
 </div>
 </form>
 </div>
@@ -133,14 +136,14 @@ Clear Form
 <h2>Purchase Records</h2>
 
 <div class="no-print">
-<input class="search" id="search"
-placeholder="Search Company, Passenger, Sector or PNR...">
+<input class="search" id="search" placeholder="Search Company, Passenger, Sector or PNR...">
 
 <div class="buttons">
+<button class="secondary" onclick="loadPurchases()">Refresh Data</button>
 <button class="success" onclick="exportCSV()">Export Excel / CSV</button>
 <button class="primary" onclick="window.print()">Print Ledger</button>
 <button class="secondary" onclick="backupData()">Backup Data</button>
-<button class="secondary" onclick="document.getElementById('restoreFile').click()">Restore Backup</button>
+<button class="secondary" onclick="document.getElementById('restoreFile').click()">Restore / Merge Backup</button>
 <input type="file" id="restoreFile" accept=".json" hidden>
 </div>
 </div>
@@ -159,250 +162,427 @@ placeholder="Search Company, Passenger, Sector or PNR...">
 <th class="no-print">ACTION</th>
 </tr>
 </thead>
-<tbody id="records"></tbody>
+<tbody id="records">
+<tr><td colspan="8" class="empty">Loading records...</td></tr>
+</tbody>
 </table>
 </div>
 </div>
 
 <div class="footer">
 GOLAN INTERNATIONAL TRAVEL & TOURISM
-<br>OFFLINE TICKET PURCHASE MANAGEMENT
+<br>CLOUD SYNCED TICKET PURCHASE MANAGEMENT
 </div>
 
 </div>
 
 <script>
-const STORAGE_KEY = "golan_purchase_ledger_v1";
+// =========================================================
+// YAHAN APNA SUPABASE URL AUR ANON KEY PASTE KAREIN
+// =========================================================
+const SUPABASE_URL = "YAHAN_APNA_SUPABASE_URL_PASTE_KAREIN";
+const SUPABASE_ANON_KEY = "YAHAN_APNI_ANON_KEY_PASTE_KAREIN";
+// =========================================================
 
+const STORAGE_KEY = "golan_purchase_ledger_v1";
+const MIGRATED_KEY = "golan_supabase_migrated_v1";
+
+let supabaseClient = null;
 let purchases = [];
 let editId = null;
 
-try {
-purchases = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
-if (!Array.isArray(purchases)) purchases = [];
-} catch(e) {
-purchases = [];
-}
-
 const form = document.getElementById("purchaseForm");
+const saveBtn = document.getElementById("saveBtn");
+const syncStatus = document.getElementById("syncStatus");
 
-function saveData(){
-localStorage.setItem(STORAGE_KEY,JSON.stringify(purchases));
+function setStatus(text, type = "") {
+  syncStatus.textContent = text;
+  syncStatus.className = "status-badge no-print" + (type ? " " + type : "");
 }
 
-function money(value){
-return "PKR " + Number(value).toLocaleString("en-PK");
+function money(value) {
+  return "PKR " + Number(value).toLocaleString("en-PK");
 }
 
-function render(){
-
-const tbody = document.getElementById("records");
-const q = document.getElementById("search").value.toLowerCase();
-
-tbody.innerHTML = "";
-
-const filtered = purchases.filter(p =>
-[p.company,p.passenger,p.sector,p.pnr,p.issueDate]
-.some(v => String(v).toLowerCase().includes(q))
-).sort((a,b)=>a.id-b.id);
-
-if(filtered.length===0){
-tbody.innerHTML='<tr><td colspan="8" class="empty">No purchase records found</td></tr>';
+function fromDbRow(row) {
+  return {
+    id: row.id,
+    company: row.company,
+    passenger: row.passenger,
+    sector: row.sector,
+    issueDate: row.issue_date,
+    price: Number(row.price),
+    pnr: row.pnr
+  };
 }
 
-filtered.forEach((p,i)=>{
+function toDbRow(record) {
+  return {
+    company: String(record.company).trim(),
+    passenger: String(record.passenger).trim(),
+    sector: String(record.sector).trim(),
+    issue_date: record.issueDate,
+    price: Number(record.price),
+    pnr: String(record.pnr).trim()
+  };
+}
 
-const tr=document.createElement("tr");
+function recordSignature(r) {
+  return [
+    String(r.company).trim().toLowerCase(),
+    String(r.passenger).trim().toLowerCase(),
+    String(r.sector).trim().toLowerCase(),
+    String(r.issueDate).trim(),
+    Number(r.price),
+    String(r.pnr).trim().toLowerCase()
+  ].join("|");
+}
 
-[
-i+1,p.company,p.passenger,p.sector,
-p.issueDate,money(p.price),p.pnr
-].forEach(value=>{
-const td=document.createElement("td");
-td.textContent=value;
-tr.appendChild(td);
+async function migrateLocalDataIfAny() {
+  if (!supabaseClient) return;
+  if (localStorage.getItem(MIGRATED_KEY) === "true") return;
+
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) {
+      localStorage.setItem(MIGRATED_KEY, "true");
+      return;
+    }
+
+    const localData = JSON.parse(raw);
+    if (!Array.isArray(localData) || localData.length === 0) {
+      localStorage.setItem(MIGRATED_KEY, "true");
+      return;
+    }
+
+    const existingSignatures = new Set(purchases.map(recordSignature));
+    const missingRows = localData
+      .filter(p => p && p.company && p.passenger && p.sector && p.issueDate && p.pnr)
+      .filter(p => !existingSignatures.has(recordSignature(p)))
+      .map(toDbRow);
+
+    if (missingRows.length > 0) {
+      setStatus("Uploading Local Data...");
+      const { error } = await supabaseClient
+        .from("purchases")
+        .insert(missingRows);
+
+      if (error) throw error;
+      await loadPurchases();
+    }
+
+    localStorage.setItem(MIGRATED_KEY, "true");
+  } catch (err) {
+    console.error("Local migration error:", err);
+  }
+}
+
+async function initSupabase() {
+  if (
+    !SUPABASE_URL ||
+    !SUPABASE_ANON_KEY ||
+    SUPABASE_URL.includes("YAHAN_APNA") ||
+    SUPABASE_ANON_KEY.includes("YAHAN_APNI")
+  ) {
+    // Agar keys abhi add nahi ki to local data show karega taake kuch ghaib na lage
+    try {
+      const localData = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+      if (Array.isArray(localData)) purchases = localData;
+    } catch (e) {}
+    render();
+    setStatus("Add Supabase Keys to Sync", "status-err");
+    return;
+  }
+
+  supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+  await loadPurchases();
+  await migrateLocalDataIfAny();
+
+  // Live Real-time sync har system ke liye
+  supabaseClient
+    .channel("purchases-live")
+    .on(
+      "postgres_changes",
+      { event: "*", schema: "public", table: "purchases" },
+      () => {
+        loadPurchases();
+      }
+    )
+    .subscribe();
+}
+
+async function loadPurchases() {
+  if (!supabaseClient) return;
+  setStatus("Syncing...");
+
+  const { data, error } = await supabaseClient
+    .from("purchases")
+    .select("*")
+    .order("id", { ascending: true });
+
+  if (error) {
+    console.error("Load error:", error);
+    setStatus("Sync Error", "status-err");
+    alert("Database se data load karne mein error: " + error.message);
+    return;
+  }
+
+  purchases = (data || []).map(fromDbRow);
+  setStatus("Cloud Connected", "status-ok");
+  render();
+}
+
+function render() {
+  const tbody = document.getElementById("records");
+  const q = document.getElementById("search").value.toLowerCase();
+
+  tbody.innerHTML = "";
+
+  const filtered = purchases
+    .filter(p =>
+      [p.company, p.passenger, p.sector, p.pnr, p.issueDate]
+        .some(v => String(v).toLowerCase().includes(q))
+    )
+    .sort((a, b) => a.id - b.id);
+
+  if (filtered.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="8" class="empty">No purchase records found</td></tr>';
+  }
+
+  filtered.forEach((p, i) => {
+    const tr = document.createElement("tr");
+
+    [
+      i + 1, p.company, p.passenger, p.sector,
+      p.issueDate, money(p.price), p.pnr
+    ].forEach(value => {
+      const td = document.createElement("td");
+      td.textContent = value;
+      tr.appendChild(td);
+    });
+
+    const td = document.createElement("td");
+    td.className = "no-print";
+
+    const edit = document.createElement("button");
+    edit.className = "secondary";
+    edit.textContent = "Edit";
+    edit.onclick = () => editRecord(p.id);
+
+    const del = document.createElement("button");
+    del.className = "danger";
+    del.textContent = "Delete";
+    del.onclick = () => deleteRecord(p.id);
+
+    td.append(edit, del);
+    tr.appendChild(td);
+    tbody.appendChild(tr);
+  });
+
+  document.getElementById("totalTickets").textContent = purchases.length;
+
+  const total = purchases.reduce((s, p) => s + Number(p.price), 0);
+  document.getElementById("totalAmount").textContent = money(total);
+
+  const companies = new Set(
+    purchases.map(p => p.company.trim().toLowerCase())
+  );
+  document.getElementById("totalCompanies").textContent = companies.size;
+
+  const names = [...new Set(purchases.map(p => p.company))];
+  document.getElementById("companyList").innerHTML = "";
+  names.forEach(name => {
+    const option = document.createElement("option");
+    option.value = name;
+    document.getElementById("companyList").appendChild(option);
+  });
+}
+
+form.addEventListener("submit", async e => {
+  e.preventDefault();
+  if (!supabaseClient) return alert("Pehle code mein Supabase URL aur Anon Key add karein!");
+
+  const record = {
+    company: document.getElementById("company").value.trim(),
+    passenger: document.getElementById("passenger").value.trim(),
+    sector: document.getElementById("sector").value.trim(),
+    issueDate: document.getElementById("issueDate").value,
+    price: Number(document.getElementById("price").value),
+    pnr: document.getElementById("pnr").value.trim()
+  };
+
+  if (
+    !record.company || !record.passenger || !record.sector ||
+    !record.issueDate || !record.pnr || record.price < 0
+  ) {
+    alert("Please enter valid details");
+    return;
+  }
+
+  saveBtn.disabled = true;
+  saveBtn.textContent = editId !== null ? "Updating..." : "Saving...";
+  setStatus("Saving...");
+
+  try {
+    if (editId !== null) {
+      const { error } = await supabaseClient
+        .from("purchases")
+        .update(toDbRow(record))
+        .eq("id", editId);
+
+      if (error) throw error;
+    } else {
+      const { error } = await supabaseClient
+        .from("purchases")
+        .insert([toDbRow(record)]);
+
+      if (error) throw error;
+    }
+
+    resetForm();
+    await loadPurchases();
+  } catch (err) {
+    console.error("Save error:", err);
+    setStatus("Save Failed", "status-err");
+    alert("Record save nahi hua: " + err.message);
+    saveBtn.disabled = false;
+    saveBtn.textContent = editId !== null ? "Update Record" : "+ Add Purchase";
+  }
 });
 
-const td=document.createElement("td");
-td.className="no-print";
+function editRecord(id) {
+  const p = purchases.find(x => x.id === id);
+  if (!p) return;
 
-const edit=document.createElement("button");
-edit.className="secondary";
-edit.textContent="Edit";
-edit.onclick=()=>editRecord(p.id);
+  editId = id;
 
-const del=document.createElement("button");
-del.className="danger";
-del.textContent="Delete";
-del.onclick=()=>deleteRecord(p.id);
+  document.getElementById("company").value = p.company;
+  document.getElementById("passenger").value = p.passenger;
+  document.getElementById("sector").value = p.sector;
+  document.getElementById("issueDate").value = p.issueDate;
+  document.getElementById("price").value = p.price;
+  document.getElementById("pnr").value = p.pnr;
 
-td.append(edit,del);
-tr.appendChild(td);
+  document.getElementById("formTitle").textContent = "Edit Purchase Record";
+  saveBtn.textContent = "Update Record";
 
-tbody.appendChild(tr);
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+async function deleteRecord(id) {
+  if (!supabaseClient) return;
+  if (!confirm("Kya aap waqai yeh record delete karna chahte hain?")) return;
+
+  setStatus("Deleting...");
+  const { error } = await supabaseClient
+    .from("purchases")
+    .delete()
+    .eq("id", id);
+
+  if (error) {
+    console.error("Delete error:", error);
+    setStatus("Delete Failed", "status-err");
+    alert("Delete nahi hua: " + error.message);
+    return;
+  }
+
+  await loadPurchases();
+}
+
+function resetForm() {
+  form.reset();
+  editId = null;
+  document.getElementById("formTitle").textContent = "Add Purchase Record";
+  saveBtn.disabled = false;
+  saveBtn.textContent = "+ Add Purchase";
+}
+
+document.getElementById("search").addEventListener("input", render);
+
+function exportCSV() {
+  const headers = ["Company", "Passenger", "Sector", "Issue Date", "Purchase Price", "PNR"];
+
+  const rows = purchases.map(p => [
+    p.company, p.passenger, p.sector, p.issueDate, p.price, p.pnr
+  ]);
+
+  const csv = [headers, ...rows]
+    .map(row => row.map(v => '"' + String(v).replace(/"/g, '""') + '"').join(","))
+    .join("\r\n");
+
+  const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "Golan_Purchase_Ledger.csv";
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function backupData() {
+  const blob = new Blob(
+    [JSON.stringify(purchases, null, 2)],
+    { type: "application/json" }
+  );
+
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "Golan_Ledger_Backup.json";
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+// Safe Restore: Purana data delete nahi karega, sirf naye records add karega
+document.getElementById("restoreFile").addEventListener("change", async e => {
+  const file = e.target.files[0];
+  if (!file || !supabaseClient) return;
+
+  try {
+    const data = JSON.parse(await file.text());
+
+    if (!Array.isArray(data) || !data.every(p =>
+      p && typeof p.company === "string" &&
+      typeof p.passenger === "string" &&
+      typeof p.sector === "string" &&
+      typeof p.pnr === "string" &&
+      Number.isFinite(Number(p.price)) &&
+      typeof p.issueDate === "string"
+    )) {
+      throw new Error("Invalid backup");
+    }
+
+    if (!confirm("Backup ke records cloud mein add karein? (Aapka purana data delete nahi hoga)")) return;
+
+    setStatus("Merging Backup...");
+
+    const existingSignatures = new Set(purchases.map(recordSignature));
+    const rowsToInsert = data
+      .filter(p => !existingSignatures.has(recordSignature(p)))
+      .map(toDbRow);
+
+    if (rowsToInsert.length > 0) {
+      const { error: insError } = await supabaseClient
+        .from("purchases")
+        .insert(rowsToInsert);
+
+      if (insError) throw insError;
+    }
+
+    resetForm();
+    await loadPurchases();
+    alert(rowsToInsert.length + " naye records cloud mein add ho gaye! Purana data mehfooz hai.");
+  } catch (err) {
+    console.error("Restore error:", err);
+    setStatus("Restore Failed", "status-err");
+    alert("Backup restore fail hua: " + err.message);
+  }
+
+  e.target.value = "";
 });
 
-document.getElementById("totalTickets").textContent=purchases.length;
-
-const total=purchases.reduce((s,p)=>s+Number(p.price),0);
-document.getElementById("totalAmount").textContent=money(total);
-
-const companies=new Set(
-purchases.map(p=>p.company.trim().toLowerCase())
-);
-document.getElementById("totalCompanies").textContent=companies.size;
-
-const names=[...new Set(purchases.map(p=>p.company))];
-document.getElementById("companyList").innerHTML="";
-names.forEach(name=>{
-const option=document.createElement("option");
-option.value=name;
-document.getElementById("companyList").appendChild(option);
-});
-}
-
-form.addEventListener("submit",e=>{
-e.preventDefault();
-
-const record={
-company:document.getElementById("company").value.trim(),
-passenger:document.getElementById("passenger").value.trim(),
-sector:document.getElementById("sector").value.trim(),
-issueDate:document.getElementById("issueDate").value,
-price:Number(document.getElementById("price").value),
-pnr:document.getElementById("pnr").value.trim()
-};
-
-if(!record.company || !record.passenger || !record.sector ||
-!record.issueDate || !record.pnr || record.price<0){
-alert("Please enter valid details");
-return;
-}
-
-if(editId!==null){
-const index=purchases.findIndex(p=>p.id===editId);
-if(index!==-1){
-purchases[index]={...purchases[index],...record};
-}
-}else{
-purchases.push({id:Date.now(),...record});
-}
-
-saveData();
-resetForm();
-render();
-});
-
-function editRecord(id){
-
-const p=purchases.find(x=>x.id===id);
-if(!p)return;
-
-editId=id;
-
-document.getElementById("company").value=p.company;
-document.getElementById("passenger").value=p.passenger;
-document.getElementById("sector").value=p.sector;
-document.getElementById("issueDate").value=p.issueDate;
-document.getElementById("price").value=p.price;
-document.getElementById("pnr").value=p.pnr;
-
-document.getElementById("formTitle").textContent="Edit Purchase Record";
-document.getElementById("saveBtn").textContent="Update Record";
-
-window.scrollTo({top:0,behavior:"smooth"});
-}
-
-function deleteRecord(id){
-
-if(!confirm("Delete this purchase record?"))return;
-
-purchases=purchases.filter(p=>p.id!==id);
-saveData();
-render();
-}
-
-function resetForm(){
-form.reset();
-editId=null;
-document.getElementById("formTitle").textContent="Add Purchase Record";
-document.getElementById("saveBtn").textContent="+ Add Purchase";
-}
-
-document.getElementById("search").addEventListener("input",render);
-
-function exportCSV(){
-
-const headers=["Company","Passenger","Sector","Issue Date","Purchase Price","PNR"];
-
-const rows=purchases.map(p=>[
-p.company,p.passenger,p.sector,p.issueDate,p.price,p.pnr
-]);
-
-const csv=[headers,...rows].map(row=>
-row.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(",")
-).join("\r\n");
-
-const blob=new Blob(["\uFEFF"+csv],{type:"text/csv;charset=utf-8"});
-const url=URL.createObjectURL(blob);
-const a=document.createElement("a");
-a.href=url;
-a.download="Golan_Purchase_Ledger.csv";
-a.click();
-URL.revokeObjectURL(url);
-}
-
-function backupData(){
-
-const blob=new Blob(
-[JSON.stringify(purchases,null,2)],
-{type:"application/json"}
-);
-
-const url=URL.createObjectURL(blob);
-const a=document.createElement("a");
-a.href=url;
-a.download="Golan_Ledger_Backup.json";
-a.click();
-URL.revokeObjectURL(url);
-}
-
-document.getElementById("restoreFile").addEventListener("change",async e=>{
-
-const file=e.target.files[0];
-if(!file)return;
-
-try{
-const data=JSON.parse(await file.text());
-
-if(!Array.isArray(data) || !data.every(p=>
-p && typeof p.company==="string" &&
-typeof p.passenger==="string" &&
-typeof p.sector==="string" &&
-typeof p.pnr==="string" &&
-Number.isFinite(Number(p.price)) &&
-typeof p.issueDate==="string" &&
-Number.isFinite(Number(p.id))
-)){
-throw new Error("Invalid backup");
-}
-
-if(!confirm("Restore backup? Current records will be replaced."))return;
-
-purchases=data;
-saveData();
-resetForm();
-render();
-alert("Backup restored successfully!");
-
-}catch(err){
-alert("Invalid backup file!");
-}
-
-e.target.value="";
-});
-
-render();
+initSupabase();
 </script>
 
 </body>
