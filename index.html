@@ -7,7 +7,7 @@
 
 <!-- Supabase JS Library -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<!-- PDF Generation Libraries -->
+<!-- PDF Generation Libraries (Moved to bottom for safety, but kept here for load) -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.28/jspdf.plugin.autotable.min.js"></script>
 
@@ -34,7 +34,6 @@ input:focus{border-color:#16728b}
 button{border:0;padding:11px 16px;border-radius:7px;cursor:pointer;font-weight:bold;margin:3px;transition: 0.3s;}
 button:disabled{opacity:0.6;cursor:not-allowed}
 .primary{background:#123e62;color:white}
-.primary:hover{background:#0a2a46}
 .secondary{background:#e9eef5;color:#183b59}
 .danger{background:#fee7e7;color:#bd2929}
 .success{background:#e2f6eb;color:#137b46}
@@ -49,7 +48,7 @@ td{padding:14px;border-bottom:1px solid #edf0f4;font-size:13px}
 .footer{text-align:center;padding:20px;color:#8491a1;font-size:12px}
 .empty{text-align:center;padding:30px;color:#8996a5}
 
-/* Report Section Style */
+/* Report Style */
 .report-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 15px; align-items: end; }
 .report-box { background: #f8fafc; border: 1px solid #e2e8f0; padding: 15px; border-radius: 10px; }
 
@@ -97,7 +96,7 @@ table{min-width:100%}
 </div>
 </div>
 
-<!-- 💎 LUXURY REPORT GENERATOR SECTION -->
+<!-- REPORT SECTION -->
 <div class="section no-print">
   <h2>Generate Luxury Statement</h2>
   <div class="report-grid">
@@ -113,12 +112,10 @@ table{min-width:100%}
       <button class="luxury-btn" style="width: 100%" onclick="generateLuxuryPDF()">Download Professional PDF</button>
     </div>
   </div>
-  <p style="font-size: 11px; color: #666; margin-top: 10px;">Tip: Select the same date for 1-day report, or full month/year for bulk reports.</p>
 </div>
 
 <div class="section no-print">
 <h2 id="formTitle">Add Purchase Record</h2>
-
 <form id="purchaseForm">
 <div class="form-grid">
 <div>
@@ -195,11 +192,10 @@ GOLAN INTERNATIONAL TRAVEL & TOURISM
 </div>
 
 <script>
+// ================= CONFIG =================
 const SUPABASE_URL = "https://afrskogjldvwpzjzxgvq.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_9U9g3YmqsY8UDjXCPiZfPA_hxf_JZl9";
-
-const STORAGE_KEY = "golan_purchase_ledger_v1";
-const MIGRATED_KEY = "golan_supabase_migrated_v1";
+// ===========================================
 
 let supabaseClient = null;
 let purchases = [];
@@ -242,71 +238,48 @@ function toDbRow(record) {
 }
 
 function recordSignature(r) {
-  return [
-    String(r.company).trim().toLowerCase(),
-    String(r.passenger).trim().toLowerCase(),
-    String(r.sector).trim().toLowerCase(),
-    String(r.issueDate).trim(),
-    Number(r.price),
-    String(r.pnr).trim().toLowerCase()
-  ].join("|");
-}
-
-async function migrateLocalDataIfAny() {
-  if (!supabaseClient) return;
-  if (localStorage.getItem(MIGRATED_KEY) === "true") return;
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) { localStorage.setItem(MIGRATED_KEY, "true"); return; }
-    const localData = JSON.parse(raw);
-    if (!Array.isArray(localData) || localData.length === 0) { localStorage.setItem(MIGRATED_KEY, "true"); return; }
-    const existingSignatures = new Set(purchases.map(recordSignature));
-    const missingRows = localData
-      .filter(p => p && p.company && p.passenger && p.sector && p.issueDate && p.pnr)
-      .filter(p => !existingSignatures.has(recordSignature(p)))
-      .map(toDbRow);
-    if (missingRows.length > 0) {
-      setStatus("Uploading Local Data...");
-      const { error } = await supabaseClient.from("purchases").insert(missingRows);
-      if (error) throw error;
-      await loadPurchases();
-    }
-    localStorage.setItem(MIGRATED_KEY, "true");
-  } catch (err) { console.error("Local migration error:", err); }
+  return [String(r.company).trim().toLowerCase(), String(r.passenger).trim().toLowerCase(), String(r.sector).trim().toLowerCase(), String(r.issueDate).trim(), Number(r.price), String(r.pnr).trim().toLowerCase()].join("|");
 }
 
 async function initSupabase() {
-  if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
-    setStatus("Add Supabase Keys to Sync", "status-err");
-    return;
+  try {
+    setStatus("Connecting to Cloud...");
+    supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    await loadPurchases();
+    
+    // Live Sync
+    supabaseClient.channel("purchases-live").on("postgres_changes", { event: "*", schema: "public", table: "purchases" }, () => { loadPurchases(); }).subscribe();
+  } catch (err) {
+    console.error("Init Error:", err);
+    setStatus("Connection Error: " + err.message, "status-err");
   }
-  supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-  await loadPurchases();
-  await migrateLocalDataIfAny();
-  supabaseClient.channel("purchases-live").on("postgres_changes", { event: "*", schema: "public", table: "purchases" }, () => { loadPurchases(); }).subscribe();
 }
 
 async function loadPurchases() {
   if (!supabaseClient) return;
-  setStatus("Syncing...");
-  const { data, error } = await supabaseClient.from("purchases").select("*").order("id", { ascending: true });
-  if (error) {
-    setStatus("Sync Error", "status-err");
-    return;
+  try {
+    const { data, error } = await supabaseClient.from("purchases").select("*").order("id", { ascending: true });
+    if (error) throw error;
+    purchases = (data || []).map(fromDbRow);
+    setStatus("Cloud Connected", "status-ok");
+    render();
+  } catch (err) {
+    console.error("Load Error:", err);
+    setStatus("Load Error: " + err.message, "status-err");
   }
-  purchases = (data || []).map(fromDbRow);
-  setStatus("Cloud Connected", "status-ok");
-  render();
 }
 
 function render() {
   const tbody = document.getElementById("records");
   const q = document.getElementById("search").value.toLowerCase();
   tbody.innerHTML = "";
+
   const filtered = purchases.filter(p => [p.company, p.passenger, p.sector, p.pnr, p.issueDate].some(v => String(v).toLowerCase().includes(q))).sort((a, b) => a.id - b.id);
+
   if (filtered.length === 0) {
     tbody.innerHTML = '<tr><td colspan="8" class="empty">No purchase records found</td></tr>';
   }
+
   filtered.forEach((p, i) => {
     const tr = document.createElement("tr");
     [i + 1, p.company, p.passenger, p.sector, p.issueDate, money(p.price), p.pnr].forEach(value => {
@@ -324,6 +297,7 @@ function render() {
     tr.appendChild(td);
     tbody.appendChild(tr);
   });
+
   document.getElementById("totalTickets").textContent = purchases.length;
   const total = purchases.reduce((s, p) => s + Number(p.price), 0);
   document.getElementById("totalAmount").textContent = money(total);
@@ -338,87 +312,57 @@ function render() {
   });
 }
 
-// 💎 LUXURY PDF GENERATION FUNCTION
+// PDF FUNCTION
 async function generateLuxuryPDF() {
-  const { jsPDF } = window.jspdf;
-  const doc = new jsPDF();
-  
-  const start = document.getElementById('reportStart').value;
-  const end = document.getElementById('reportEnd').value;
+  try {
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF();
+    const start = document.getElementById('reportStart').value;
+    const end = document.getElementById('reportEnd').value;
 
-  if (!start || !end) {
-    alert("Please select both Start and End dates for the report.");
-    return;
+    if (!start || !end) { alert("Please select both Start and End dates."); return; }
+
+    const filteredData = purchases.filter(p => p.issueDate >= start && p.issueDate <= end);
+    if (filteredData.length === 0) { alert("No records found for this date range."); return; }
+
+    const primaryBlue = [16, 43, 78];
+    const goldAccent = [197, 160, 89];
+
+    doc.setFontSize(22);
+    doc.setTextColor(primaryBlue[0], primaryBlue[1], primaryBlue[2]);
+    doc.text("GOLAN INTERNATIONAL", 105, 20, { align: "center" });
+    doc.setFontSize(12);
+    doc.setTextColor(100);
+    doc.text("TRAVEL & TOURISM - TICKET PURCHASE STATEMENT", 105, 28, { align: "center" });
+    doc.setDrawColor(goldAccent[0], goldAccent[1], goldAccent[2]);
+    doc.line(20, 32, 190, 32);
+    doc.setFontSize(10);
+    doc.text(`Report Period: ${start} to ${end}`, 20, 40);
+    doc.text(`Total Tickets: ${filteredData.length}`, 160, 40);
+
+    const tableRows = filteredData.map((p, index) => [index + 1, p.company, p.passenger, p.sector, p.issueDate, money(p.price), p.pnr]);
+
+    doc.autoTable({
+      startY: 45,
+      head: [['SR', 'Company', 'Passenger', 'Sector', 'Date', 'Price', 'PNR']],
+      body: tableRows,
+      headStyles: { fill roadsideColor: primaryBlue, textColor: [255, 255, 255] },
+      styles: { fontSize: 9 },
+    });
+
+    const totalSum = filteredData.reduce((s, p) => s + Number(p.price), 0);
+    doc.setFontSize(12);
+    doc.setTextColor(primaryBlue[0], primaryBlue[1], primaryBlue[2]);
+    doc.text(`Grand Total: ${money(totalSum)}`, 190, doc.lastAutoTable.finalY + 10, { align: "right" });
+    doc.save(`Golan_Report_${start}_to_${end}.pdf`);
+  } catch (err) {
+    alert("PDF Error: " + err.message);
   }
-
-  // Filtering data based on date
-  const filteredData = purchases.filter(p => p.issueDate >= start && p.issueDate <= end);
-
-  if (filteredData.length === 0) {
-    alert("No records found for the selected date range.");
-    return;
-  }
-
-  // --- PDF Styling ---
-  const primaryBlue = [16, 43, 78]; // #102b4e
-  const goldAccent = [197, 160, 89]; // #c5a059
-
-  // Header
-  doc.setFontSize(22);
-  doc.setTextColor(primaryBlue[0], primaryBlue[1], primaryBlue[2]);
-  doc.text("GOLAN INTERNATIONAL", 105, 20, { align: "center" });
-  
-  doc.setFontSize(12);
-  doc.setTextColor(100);
-  doc.text("TRAVEL & TOURISM - TICKET PURCHASE STATEMENT", 105, 28, { align: "center" });
-  
-  doc.setDrawColor(goldAccent[0], goldAccent[1], goldAccent[2]);
-  doc.line(20, 32, 190, 32);
-
-  doc.setFontSize(10);
-  doc.text(`Report Period: ${start} to ${end}`, 20, 40);
-  doc.text(`Total Tickets: ${filteredData.length}`, 160, 40);
-
-  // Table Data
-  const tableRows = filteredData.map((p, index) => [
-    index + 1,
-    p.company,
-    p.passenger,
-    p.sector,
-    p.issueDate,
-    money(p.price),
-    p.pnr
-  ]);
-
-  doc.autoTable({
-    startY: 45,
-    head: [['SR', 'Company', 'Passenger', 'Sector', 'Date', 'Price', 'PNR']],
-    body: tableRows,
-    headStyles: { fill roadsideColor: primaryBlue, textColor: [255, 255, 255], fontStyle: 'bold' },
-    alternateRowStyles: { fillStyle: '#f8fafc' },
-    styles: { fontSize: 9, cellPadding: 3 },
-    columnStyles: { 5: { halign: 'right' } }
-  });
-
-  // Final Total
-  const finalY = doc.lastAutoTable.finalY + 10;
-  const totalSum = filteredData.reduce((s, p) => s + Number(p.price), 0);
-  
-  doc.setFontSize(12);
-  doc.setTextColor(primaryBlue[0], primaryBlue[1], primaryBlue[2]);
-  doc.text(`Grand Total: ${money(totalSum)}`, 190, finalY, { align: "right" });
-
-  // Footer
-  doc.setFontSize(9);
-  doc.setTextColor(150);
-  doc.text("This is a computer generated statement of Golan International Travel & Tours.", 105, 285, { align: "center" });
-
-  doc.save(`Golan_Report_${start}_to_${end}.pdf`);
 }
 
 form.addEventListener("submit", async e => {
   e.preventDefault();
-  if (!supabaseClient) return alert("Pehle code mein Supabase URL aur Anon Key add karein!");
+  if (!supabaseClient) return alert("Database not connected!");
   const record = {
     company: document.getElementById("company").value.trim(),
     passenger: document.getElementById("passenger").value.trim(),
@@ -427,29 +371,19 @@ form.addEventListener("submit", async e => {
     price: Number(document.getElementById("price").value),
     pnr: document.getElementById("pnr").value.trim()
   };
-  if (!record.company || !record.passenger || !record.sector || !record.issueDate || !record.pnr || record.price < 0) {
-    alert("Please enter valid details");
-    return;
-  }
   saveBtn.disabled = true;
-  saveBtn.textContent = editId !== null ? "Updating..." : "Saving...";
   setStatus("Saving...");
   try {
     if (editId !== null) {
-      const { error } = await supabaseClient.from("purchases").update(toDbRow(record)).eq("id", editId);
-      if (error) throw error;
+      await supabaseClient.from("purchases").update(toDbRow(record)).eq("id", editId);
     } else {
-      const { error } = await supabaseClient.from("purchases").insert([toDbRow(record)]);
-      if (error) throw error;
+      await supabaseClient.from("purchases").insert([toDbRow(record)]);
     }
     resetForm();
     await loadPurchases();
   } catch (err) {
-    console.error("Save error:", err);
-    setStatus("Save Failed", "status-err");
-    alert("Record save nahi hua: " + err.message);
+    alert("Save Error: " + err.message);
     saveBtn.disabled = false;
-    saveBtn.textContent = editId !== null ? "Update Record" : "+ Add Purchase";
   }
 });
 
@@ -469,16 +403,14 @@ function editRecord(id) {
 }
 
 async function deleteRecord(id) {
-  if (!supabaseClient) return;
-  if (!confirm("Kya aap waqai yeh record delete karna chahte hain?")) return;
+  if (!confirm("Delete this record?")) return;
   setStatus("Deleting...");
-  const { error } = await supabaseClient.from("purchases").delete().eq("id", id);
-  if (error) {
-    setStatus("Delete Failed", "status-err");
-    alert("Delete nahi hua: " + error.message);
-    return;
+  try {
+    await supabaseClient.from("purchases").delete().eq("id", id);
+    await loadPurchases();
+  } catch (err) {
+    alert("Delete Error: " + err.message);
   }
-  await loadPurchases();
 }
 
 function resetForm() {
@@ -498,20 +430,14 @@ function exportCSV() {
   const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
-  a.href = url;
-  a.download = "Golan_Purchase_Ledger.csv";
-  a.click();
-  URL.revokeObjectURL(url);
+  a.href = url; a.download = "Golan_Purchase_Ledger.csv"; a.click();
 }
 
 function backupData() {
   const blob = new Blob([JSON.stringify(purchases, null, 2)], { type: "application/json" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
-  a.href = url;
-  a.download = "Golan_Ledger_Backup.json";
-  a.click();
-  URL.revokeObjectURL(url);
+  a.href = url; a.download = "Golan_Ledger_Backup.json"; a.click();
 }
 
 document.getElementById("restoreFile").addEventListener("change", async e => {
@@ -519,24 +445,22 @@ document.getElementById("restoreFile").addEventListener("change", async e => {
   if (!file || !supabaseClient) return;
   try {
     const data = JSON.parse(await file.text());
-    if (!confirm("Backup ke records cloud mein add karein?")) return;
-    setStatus("Merging Backup...");
+    if (!confirm("Merge backup with cloud?")) return;
+    setStatus("Merging...");
     const existingSignatures = new Set(purchases.map(recordSignature));
     const rowsToInsert = data.filter(p => !existingSignatures.has(recordSignature(p))).map(toDbRow);
     if (rowsToInsert.length > 0) {
-      const { error: insError } = await supabaseClient.from("purchases").insert(rowsToInsert);
-      if (insError) throw insError;
+      await supabaseClient.from("purchases").insert(rowsToInsert);
     }
-    resetForm();
     await loadPurchases();
     alert("Restore complete!");
   } catch (err) {
     alert("Restore fail: " + err.message);
   }
-  e.target.value = "";
 });
 
-initSupabase();
+// Start everything
+window.onload = initSupabase;
 </script>
 </body>
 </html>
